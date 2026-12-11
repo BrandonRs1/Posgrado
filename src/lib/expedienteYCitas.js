@@ -4,6 +4,23 @@ const STORAGE_KEY_DOCS = "posgrados_documentos_expediente_v1";
 const STORAGE_KEY_TESIS = "posgrados_seguimiento_tesis_v1";
 const STORAGE_KEY_CITAS = "posgrados_citas_asesoria_v1";
 
+export function fechaLocalIso(fecha = new Date()) {
+  const y = fecha.getFullYear();
+  const m = String(fecha.getMonth() + 1).padStart(2, "0");
+  const d = String(fecha.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+export function horaLocalHm(fecha = new Date()) {
+  const h = String(fecha.getHours()).padStart(2, "0");
+  const min = String(fecha.getMinutes()).padStart(2, "0");
+  return `${h}:${min}`;
+}
+
+// Control para evitar múltiples sincronizaciones simultáneas a Supabase Storage
+let syncEnCurso = null;
+let ultimaSyncMs = 0;
+
 export const DOCUMENTOS_INICIALES = [
   // ETAPA ASPIRANTE
   {
@@ -249,14 +266,12 @@ export const SEGUIMIENTO_TITULACION_INICIAL = [
 function crearCitasIniciales() {
   const ahora = new Date();
   const manana = new Date(ahora.getTime() + 24 * 60 * 60 * 1000);
-  const fechaManana = manana.toISOString().slice(0, 10);
-  const hoy = ahora.toISOString().slice(0, 10);
-  const haceDosDias = new Date(ahora.getTime() - 2 * 24 * 60 * 60 * 1000)
-    .toISOString()
-    .slice(0, 10);
+  const fechaManana = fechaLocalIso(manana);
+  const hoy = fechaLocalIso(ahora);
+  const haceDosDias = fechaLocalIso(new Date(ahora.getTime() - 2 * 24 * 60 * 60 * 1000));
   const haceTresHoras = new Date(ahora.getTime() - 3 * 60 * 60 * 1000);
-  const fechaHaceTresHoras = haceTresHoras.toISOString().slice(0, 10);
-  const horaHaceTresHoras = haceTresHoras.toTimeString().slice(0, 5);
+  const fechaHaceTresHoras = fechaLocalIso(haceTresHoras);
+  const horaHaceTresHoras = horaLocalHm(haceTresHoras);
 
   return [
     {
@@ -491,9 +506,15 @@ export async function obtenerUrlParaAbrirPdf(rutaStorage, urlActual) {
 
 // Lee desde Supabase (tanto la tabla estado_compartido_posgrado como las carpetas del bucket 'documentos')
 // para que al abrir la página en OTRA PC aparezcan todos los PDFs, tesis y citas actualizados.
-export async function sincronizarDesdeSupabase(usuarioId = null) {
-  const uid = await resolverUsuarioIdActual(usuarioId);
-  let huboActualizacion = false;
+export async function sincronizarDesdeSupabase(usuarioId = null, forzar = false) {
+  const ahora = Date.now();
+  if (!forzar && syncEnCurso) return syncEnCurso;
+  if (!forzar && ahora - ultimaSyncMs < 12000) return;
+
+  const ejecutar = async () => {
+    ultimaSyncMs = Date.now();
+    const uid = await resolverUsuarioIdActual(usuarioId);
+    let huboActualizacion = false;
 
   // 1) Intentar leer desde la tabla estado_compartido_posgrado (si 06_tesis_y_citas_asesoria.sql está activo)
   try {
@@ -683,9 +704,15 @@ export async function sincronizarDesdeSupabase(usuarioId = null) {
     // Sin conexión o sin sesión
   }
 
-  if (huboActualizacion) {
-    emitirCambio();
-  }
+    if (huboActualizacion) {
+      emitirCambio();
+    }
+  };
+
+  syncEnCurso = ejecutar().finally(() => {
+    syncEnCurso = null;
+  });
+  return syncEnCurso;
 }
 
 // ---------- 1. DOCUMENTOS DEL EXPEDIENTE DEL ALUMNO ----------
@@ -715,7 +742,7 @@ export function guardarDocumentosExpediente(docs) {
 
 export async function subirDocumentoAlumnoDesdeDispositivo(docId, file, usuarioId = null) {
   const dataUrl = await convertirArchivoADataUrl(file);
-  const { signedUrl, ruta } = await subirEventoArchivoSupabase(usuarioId, docId, file);
+  const { signedUrl, ruta, error } = await subirEventoArchivoSupabase(usuarioId, docId, file);
   const urlFinal = signedUrl || dataUrl;
   const tamanoStr = formatearTamano(file.size);
 
@@ -748,7 +775,7 @@ export async function subirDocumentoAlumnoDesdeDispositivo(docId, file, usuarioI
     }
   }
 
-  return docs;
+  return { docs, sincronizado: Boolean(ruta) && !error };
 }
 
 // ---------- 2. TESIS POR ALUMNO (VISTA PROFESOR / COORDINADOR) ----------
@@ -778,7 +805,7 @@ export function guardarSeguimientoTitulacion(lista) {
 
 export async function profesorSubirTesisAlumno(registroId, file, usuarioId = null) {
   const dataUrl = await convertirArchivoADataUrl(file);
-  const { signedUrl, ruta } = await subirEventoArchivoSupabase(usuarioId, registroId, file);
+  const { signedUrl, ruta, error } = await subirEventoArchivoSupabase(usuarioId, registroId, file);
   const urlFinal = signedUrl || dataUrl;
   const tamanoStr = formatearTamano(file.size);
 
@@ -794,20 +821,23 @@ export async function profesorSubirTesisAlumno(registroId, file, usuarioId = nul
   });
   guardarSeguimientoTitulacion(lista);
 
-  const docs = obtenerDocumentosExpediente().map((d) => {
-    if (d.id !== "TIT-03") return d;
-    return {
-      ...d,
-      archivo: file.name,
-      archivoUrl: urlFinal,
-      rutaStorage: ruta,
-      tamano: tamanoStr,
-      estatus: "Validado",
-    };
-  });
-  guardarDocumentosExpediente(docs);
+  // Solo sincronizamos TIT-03 con el expediente cuando corresponde a TIT-ALU-01
+  if (registroId === "TIT-ALU-01") {
+    const docs = obtenerDocumentosExpediente().map((d) => {
+      if (d.id !== "TIT-03") return d;
+      return {
+        ...d,
+        archivo: file.name,
+        archivoUrl: urlFinal,
+        rutaStorage: ruta,
+        tamano: tamanoStr,
+        estatus: "Validado",
+      };
+    });
+    guardarDocumentosExpediente(docs);
+  }
 
-  return lista;
+  return { lista, sincronizado: Boolean(ruta) && !error };
 }
 
 export async function profesorEliminarTesisAlumno(registroId, usuarioId = null) {
@@ -825,18 +855,20 @@ export async function profesorEliminarTesisAlumno(registroId, usuarioId = null) 
   });
   guardarSeguimientoTitulacion(lista);
 
-  const docs = obtenerDocumentosExpediente().map((d) => {
-    if (d.id !== "TIT-03") return d;
-    return {
-      ...d,
-      archivo: null,
-      archivoUrl: null,
-      rutaStorage: null,
-      tamano: "—",
-      estatus: "Pendiente",
-    };
-  });
-  guardarDocumentosExpediente(docs);
+  if (registroId === "TIT-ALU-01") {
+    const docs = obtenerDocumentosExpediente().map((d) => {
+      if (d.id !== "TIT-03") return d;
+      return {
+        ...d,
+        archivo: null,
+        archivoUrl: null,
+        rutaStorage: null,
+        tamano: "—",
+        estatus: "Pendiente",
+      };
+    });
+    guardarDocumentosExpediente(docs);
+  }
 
   return lista;
 }
@@ -905,8 +937,12 @@ export function agendarNuevaCita({
   citaReprogramadaId = null,
 }) {
   const actuales = obtenerCitasAsesoria();
+  const sufijoId =
+    typeof crypto !== "undefined" && crypto.randomUUID
+      ? crypto.randomUUID().slice(0, 6).toUpperCase()
+      : `${Date.now().toString(36).slice(-4)}${Math.floor(Math.random() * 100)}`.toUpperCase();
   const nueva = {
-    id: `CITA-${Date.now().toString().slice(-4)}`,
+    id: `CITA-${sufijoId}`,
     alumnoNombre: alumnoNombre || "Hernández Soto Mariana",
     matricula: matricula || "M24120104",
     asesorNombre: asesorNombre || "Dr. Roberto Sandoval Gómez",
@@ -998,8 +1034,8 @@ export function marcarCheckAsistenciaCita(citaId, rolQuienMarca = "ambos") {
 
 export function simularPasoDeUnaHoraSinCheck(citaId) {
   const hace75Min = new Date(Date.now() - 75 * 60 * 1000);
-  const fecha = hace75Min.toISOString().slice(0, 10);
-  const hora = hace75Min.toTimeString().slice(0, 5);
+  const fecha = fechaLocalIso(hace75Min);
+  const hora = horaLocalHm(hace75Min);
 
   const actuales = obtenerCitasAsesoria().map((c) => {
     if (c.id !== citaId) return c;

@@ -1,3 +1,4 @@
+import { lazy } from "react";
 import {
   IconInicio,
   IconProgramas,
@@ -16,15 +17,16 @@ import {
   esProfesorPropedeutico,
   esAlumno,
 } from "../lib/permisos.js";
-import Inicio from "../pages/Inicio.jsx";
-import MiExpediente from "../pages/MiExpediente.jsx";
-import MisCursos from "../pages/MisCursos.jsx";
-import Programas from "../pages/Programas.jsx";
-import Evaluaciones from "../pages/Evaluaciones.jsx";
-import Criterios from "../pages/Criterios.jsx";
-import Reportes from "../pages/Reportes.jsx";
-import Configuracion from "../pages/Configuracion.jsx";
-import CitasAsesoria from "../pages/CitasAsesoria.jsx";
+
+const Inicio = lazy(() => import("../pages/Inicio.jsx"));
+const MiExpediente = lazy(() => import("../pages/MiExpediente.jsx"));
+const MisCursos = lazy(() => import("../pages/MisCursos.jsx"));
+const Programas = lazy(() => import("../pages/Programas.jsx"));
+const Evaluaciones = lazy(() => import("../pages/Evaluaciones.jsx"));
+const Criterios = lazy(() => import("../pages/Criterios.jsx"));
+const Reportes = lazy(() => import("../pages/Reportes.jsx"));
+const Configuracion = lazy(() => import("../pages/Configuracion.jsx"));
+const CitasAsesoria = lazy(() => import("../pages/CitasAsesoria.jsx"));
 
 // ÚNICO lugar donde se decide quién ve qué sección.
 // Para agregar una página: crea su archivo en /pages, impórtalo aquí y agrega una línea.

@@ -23,6 +23,7 @@ import {
   simularPasoDeUnaHoraSinCheck,
   obtenerTimestampCita,
   sincronizarDesdeSupabase,
+  fechaLocalIso,
 } from "../lib/expedienteYCitas.js";
 
 const ALUMNOS_DISPONIBLES = [
@@ -89,7 +90,7 @@ export default function PanelCitasAsesoria({ rolVista = "alumno", nombreUsuario 
   const [filtroEstatus, setFiltroEstatus] = useState("todas");
 
   // Estado del formulario para agendar / reprogramar cita
-  const mananaIso = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const mananaIso = fechaLocalIso(new Date(Date.now() + 24 * 60 * 60 * 1000));
   const [alumnoSeleccionado, setAlumnoSeleccionado] = useState(ALUMNOS_DISPONIBLES[0].nombre);
   const [asesorInput, setAsesorInput] = useState(ALUMNOS_DISPONIBLES[0].asesor);
   const [fechaCita, setFechaCita] = useState(mananaIso);
@@ -117,7 +118,7 @@ export default function PanelCitasAsesoria({ rolVista = "alumno", nombreUsuario 
     const intervalo = setInterval(() => {
       sincronizarDesdeSupabase();
       setCitas(obtenerCitasAsesoria());
-    }, 10000);
+    }, 30000);
 
     return () => {
       window.removeEventListener("posgrados:sync", actualizar);
@@ -202,7 +203,7 @@ export default function PanelCitasAsesoria({ rolVista = "alumno", nombreUsuario 
     setModalidad(cita.modalidad);
     setMotivo(cita.motivo);
     // Sugerimos el día siguiente por defecto
-    const siguienteDia = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const siguienteDia = fechaLocalIso(new Date(Date.now() + 2 * 24 * 60 * 60 * 1000));
     setFechaCita(siguienteDia);
 
     const formEl = document.getElementById("formulario-agendar-cita");
@@ -335,25 +336,31 @@ export default function PanelCitasAsesoria({ rolVista = "alumno", nombreUsuario 
                 </div>
 
                 <div className="cita-notif-item__acciones">
-                  <button
-                    type="button"
-                    className="boton-principal boton-principal--sm"
-                    onClick={() => handleAceptarCita(cita)}
-                  >
-                    <Check size={14} aria-hidden="true" />
-                    <span>Aceptar cita</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="boton-secundario boton-secundario--sm"
-                    onClick={() => {
-                      setCitaParaRechazar(cita);
-                      setRazonRechazo("");
-                    }}
-                  >
-                    <X size={14} aria-hidden="true" />
-                    <span>Rechazar (dar razón)</span>
-                  </button>
+                  {cita.solicitadaPor !== rolVista ? (
+                    <>
+                      <button
+                        type="button"
+                        className="boton-principal boton-principal--sm"
+                        onClick={() => handleAceptarCita(cita)}
+                      >
+                        <Check size={14} aria-hidden="true" />
+                        <span>Aceptar cita</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="boton-secundario boton-secundario--sm"
+                        onClick={() => {
+                          setCitaParaRechazar(cita);
+                          setRazonRechazo("");
+                        }}
+                      >
+                        <X size={14} aria-hidden="true" />
+                        <span>Rechazar (dar razón)</span>
+                      </button>
+                    </>
+                  ) : (
+                    <span className="fecha-suave">Esperando respuesta de la contraparte</span>
+                  )}
                   <button
                     type="button"
                     className="boton-secundario boton-secundario--sm"
@@ -625,8 +632,8 @@ export default function PanelCitasAsesoria({ rolVista = "alumno", nombreUsuario 
 
                     <td>
                       <div className="acciones-celda" style={{ flexWrap: "wrap" }}>
-                        {/* Si está pendiente: Aceptar o Rechazar */}
-                        {cita.estatus === "pendiente" && (
+                        {/* Si está pendiente: solo la contraparte puede Aceptar o Rechazar */}
+                        {cita.estatus === "pendiente" && cita.solicitadaPor !== rolVista && (
                           <>
                             <button
                               type="button"

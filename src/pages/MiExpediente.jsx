@@ -36,7 +36,7 @@ export default function MiExpediente() {
 
     const intervalo = setInterval(() => {
       sincronizarDesdeSupabase(perfil?.id);
-    }, 8000);
+    }, 30000);
 
     return () => {
       window.removeEventListener("posgrados:sync", actualizarLocal);
@@ -48,7 +48,7 @@ export default function MiExpediente() {
 
   const forzarSincronizacionManual = async () => {
     setSincronizando(true);
-    await sincronizarDesdeSupabase(perfil?.id);
+    await sincronizarDesdeSupabase(perfil?.id, true);
     setDocumentos(obtenerDocumentosExpediente());
     setSincronizando(false);
     toast.success("Expediente sincronizado con el servidor.");
@@ -79,16 +79,22 @@ export default function MiExpediente() {
 
     const docObjetivo = documentos.find((d) => d.id === docIdSubiendo);
     const toastId = toast.loading(`Subiendo "${file.name}" al servidor…`);
-    const actualizados = await subirDocumentoAlumnoDesdeDispositivo(
+    const { docs: actualizados, sincronizado } = await subirDocumentoAlumnoDesdeDispositivo(
       docIdSubiendo,
       file,
       perfil?.id
     );
     setDocumentos(actualizados);
     toast.dismiss(toastId);
-    toast.success(
-      `Archivo "${file.name}" guardado y sincronizado para: ${docObjetivo?.nombre || docIdSubiendo}`
-    );
+    if (sincronizado) {
+      toast.success(
+        `Archivo "${file.name}" guardado y sincronizado para: ${docObjetivo?.nombre || docIdSubiendo}`
+      );
+    } else {
+      toast.warning(
+        `Archivo "${file.name}" guardado solo en este navegador (no se pudo sincronizar con Supabase Storage).`
+      );
+    }
     setDocIdSubiendo(null);
   };
 

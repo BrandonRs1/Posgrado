@@ -103,7 +103,7 @@ export default function Evaluaciones() {
 
     const intervalo = setInterval(() => {
       sincronizarDesdeSupabase(perfil?.id);
-    }, 8000);
+    }, 30000);
 
     return () => {
       window.removeEventListener("posgrados:sync", actualizarLocal);
@@ -115,7 +115,7 @@ export default function Evaluaciones() {
 
   const forzarSincronizacionManual = async () => {
     setSincronizando(true);
-    await sincronizarDesdeSupabase(perfil?.id);
+    await sincronizarDesdeSupabase(perfil?.id, true);
     setListaTitulacion(obtenerSeguimientoTitulacion());
     setSincronizando(false);
     toast.success("Datos sincronizados con el servidor.");
@@ -145,16 +145,22 @@ export default function Evaluaciones() {
     }
 
     const toastId = toast.loading(`Subiendo tesis "${file.name}" al servidor…`);
-    const actualizada = await profesorSubirTesisAlumno(
+    const { lista: actualizada, sincronizado } = await profesorSubirTesisAlumno(
       registroTesisObjetivo.id,
       file,
       perfil?.id
     );
     setListaTitulacion(actualizada);
     toast.dismiss(toastId);
-    toast.success(
-      `Tesis "${file.name}" agregada y sincronizada para ${registroTesisObjetivo.alumno}.`
-    );
+    if (sincronizado) {
+      toast.success(
+        `Tesis "${file.name}" agregada y sincronizada para ${registroTesisObjetivo.alumno}.`
+      );
+    } else {
+      toast.warning(
+        `Tesis "${file.name}" guardada localmente para ${registroTesisObjetivo.alumno}, pero no se pudo subir a Supabase Storage.`
+      );
+    }
     setRegistroTesisObjetivo(null);
   };
 

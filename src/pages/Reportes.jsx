@@ -104,43 +104,42 @@ export default function Reportes() {
   }
 
   const actualizarAlumno = async (alumnoId, campo, valor) => {
-    let registroActualizado = null;
+    const actual = datosBase.alumnos.find((a) => a.id === alumnoId);
+    if (!actual) return;
 
-    setDatosBase((prev) => {
-      const nuevosAlumnos = prev.alumnos.map((a) => {
-        if (a.id !== alumnoId) return a;
-        const actualizado = { ...a, [campo]: valor };
-        // Si marca proyecto financiado o enfoque sustentable, implica participación en proyecto
-        if ((campo === "proyecto_financiado" || campo === "enfoque_sustentable_inclusion") && valor) {
-          actualizado.participa_proyecto_investigacion = true;
-        }
-        registroActualizado = actualizado;
-        return actualizado;
-      });
-      return { ...prev, alumnos: nuevosAlumnos, actualizadoEn: new Date().toISOString() };
-    });
-
-    if (registroActualizado) {
-      await guardarIndicadorAlumno(registroActualizado);
+    const registroActualizado = { ...actual, [campo]: valor };
+    // Si marca proyecto financiado o enfoque sustentable, implica participación en proyecto
+    if ((campo === "proyecto_financiado" || campo === "enfoque_sustentable_inclusion") && valor) {
+      registroActualizado.participa_proyecto_investigacion = true;
     }
+    // Si desmarca participación en proyecto, limpiamos banderas dependientes
+    if (campo === "participa_proyecto_investigacion" && !valor) {
+      registroActualizado.proyecto_financiado = false;
+      registroActualizado.enfoque_sustentable_inclusion = false;
+    }
+
+    setDatosBase((prev) => ({
+      ...prev,
+      alumnos: prev.alumnos.map((a) => (a.id === alumnoId ? registroActualizado : a)),
+      actualizadoEn: new Date().toISOString(),
+    }));
+
+    await guardarIndicadorAlumno(registroActualizado);
   };
 
   const actualizarDocente = async (docenteId, campo, valor) => {
-    let registroActualizado = null;
+    const actual = datosBase.docentes.find((d) => d.id === docenteId);
+    if (!actual) return;
 
-    setDatosBase((prev) => {
-      const nuevosDocentes = prev.docentes.map((d) => {
-        if (d.id !== docenteId) return d;
-        const actualizado = { ...d, [campo]: valor };
-        registroActualizado = actualizado;
-        return actualizado;
-      });
-      return { ...prev, docentes: nuevosDocentes, actualizadoEn: new Date().toISOString() };
-    });
+    const registroActualizado = { ...actual, [campo]: valor };
 
-    if (registroActualizado) {
-      await guardarIndicadorDocente(registroActualizado);
-    }
+    setDatosBase((prev) => ({
+      ...prev,
+      docentes: prev.docentes.map((d) => (d.id === docenteId ? registroActualizado : d)),
+      actualizadoEn: new Date().toISOString(),
+    }));
+
+    await guardarIndicadorDocente(registroActualizado);
   };
 
   const metricasFiltradas = metricas.filter((m) => {

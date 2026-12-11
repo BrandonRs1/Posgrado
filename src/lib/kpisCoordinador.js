@@ -3,6 +3,14 @@ import { supabase } from "./supabase.js";
 const STORAGE_KEY_KPIS = "posgrados_kpis_coordinador_v1";
 const CLAVE_REMOTA_KPIS = "kpis_coordinador_v1";
 
+// Cola secuencial para evitar condiciones de carrera al marcar varios checkboxes rápido
+let colaRespaldo = Promise.resolve();
+function encolarActualizacionRespaldo(fn) {
+  const tarea = colaRespaldo.then(fn, fn);
+  colaRespaldo = tarea.catch(() => {});
+  return tarea;
+}
+
 function redondearPorcentaje(numerador, denominador) {
   if (!denominador || denominador <= 0) return 0;
   const raw = (numerador / denominador) * 100;
@@ -258,10 +266,7 @@ export async function cargarDatosBaseKpis() {
  */
 export async function guardarIndicadorAlumno(alumnoActualizado) {
   const { id } = alumnoActualizado;
-
-  // 1) Actualizar respaldo compartido (funciona inmediato entre PCs)
-  const respaldo = await leerRespaldoRemotoCompartido();
-  respaldo.alumnosMap[id] = {
+  const payload = {
     tiene_beca_secihti: Boolean(alumnoActualizado.tiene_beca_secihti),
     participa_proyecto_investigacion: Boolean(alumnoActualizado.participa_proyecto_investigacion),
     proyecto_financiado: Boolean(alumnoActualizado.proyecto_financiado),
@@ -271,22 +276,26 @@ export async function guardarIndicadorAlumno(alumnoActualizado) {
     articulos_publicados: Number(alumnoActualizado.articulos_publicados) || 0,
     titulado: Boolean(alumnoActualizado.titulado),
   };
-  await guardarRespaldoRemotoCompartido(respaldo);
+
+  // 1) Actualizar respaldo compartido de forma secuencial (evita pisar clics rápidos)
+  await encolarActualizacionRespaldo(async () => {
+    const respaldo = await leerRespaldoRemotoCompartido();
+    respaldo.alumnosMap[id] = payload;
+    await guardarRespaldoRemotoCompartido(respaldo);
+  });
 
   // 2) Persistir en la tabla formal indicadores_expediente_alumno
   try {
     await supabase.from("indicadores_expediente_alumno").upsert(
       {
         alumno_id: id,
-        tiene_beca_secihti: Boolean(alumnoActualizado.tiene_beca_secihti),
-        participa_proyecto_investigacion: Boolean(
-          alumnoActualizado.participa_proyecto_investigacion
-        ),
-        proyecto_financiado: Boolean(alumnoActualizado.proyecto_financiado),
-        enfoque_sustentable_inclusion: Boolean(alumnoActualizado.enfoque_sustentable_inclusion),
-        participa_convocatoria_inv: Boolean(alumnoActualizado.participa_convocatoria_inv),
-        realizo_intercambio_academico: Boolean(alumnoActualizado.realizo_intercambio_academico),
-        articulos_publicados: Number(alumnoActualizado.articulos_publicados) || 0,
+        tiene_beca_secihti: payload.tiene_beca_secihti,
+        participa_proyecto_investigacion: payload.participa_proyecto_investigacion,
+        proyecto_financiado: payload.proyecto_financiado,
+        enfoque_sustentable_inclusion: payload.enfoque_sustentable_inclusion,
+        participa_convocatoria_inv: payload.participa_convocatoria_inv,
+        realizo_intercambio_academico: payload.realizo_intercambio_academico,
+        articulos_publicados: payload.articulos_publicados,
         actualizado_en: new Date().toISOString(),
       },
       { onConflict: "alumno_id" }
@@ -300,7 +309,7 @@ export async function guardarIndicadorAlumno(alumnoActualizado) {
     await supabase.from("proceso_titulacion").upsert(
       {
         alumno_id: id,
-        estatus_titulacion: alumnoActualizado.titulado ? "titulado" : "en_proceso",
+        estatus_titulacion: payload.titulado ? "titulado" : "en_proceso",
         actualizado_en: new Date().toISOString(),
       },
       { onConflict: "alumno_id" }
@@ -315,26 +324,25 @@ export async function guardarIndicadorAlumno(alumnoActualizado) {
  */
 export async function guardarIndicadorDocente(docenteActualizado) {
   const { id } = docenteActualizado;
-
-  const respaldo = await leerRespaldoRemotoCompartido();
-  respaldo.docentesMap[id] = {
+  const payload = {
     en_redes_investigacion: Boolean(docenteActualizado.en_redes_investigacion),
     participa_convocatoria: Boolean(docenteActualizado.participa_convocatoria),
     es_sni: Boolean(docenteActualizado.es_sni),
     era_sni_periodo_anterior: Boolean(docenteActualizado.era_sni_periodo_anterior),
     articulos_publicados: Number(docenteActualizado.articulos_publicados) || 0,
   };
-  await guardarRespaldoRemotoCompartido(respaldo);
+
+  await encolarActualizacionRespaldo(async () => {
+    const respaldo = await leerRespaldoRemotoCompartido();
+    respaldo.docentesMap[id] = payload;
+    await guardarRespaldoRemotoCompartido(respaldo);
+  });
 
   try {
     await supabase.from("indicadores_docente").upsert(
       {
         profesor_id: id,
-        en_redes_investigacion: Boolean(docenteActualizado.en_redes_investigacion),
-        participa_convocatoria: Boolean(docenteActualizado.participa_convocatoria),
-        es_sni: Boolean(docenteActualizado.es_sni),
-        era_sni_periodo_anterior: Boolean(docenteActualizado.era_sni_periodo_anterior),
-        articulos_publicados: Number(docenteActualizado.articulos_publicados) || 0,
+        ...payload,
         actualizado_en: new Date().toISOString(),
       },
       { onConflict: "profesor_id" }

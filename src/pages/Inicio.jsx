@@ -16,13 +16,6 @@ export default function Inicio() {
     .filter(Boolean)
     .join(" ");
 
-  const estatusAlumno =
-    perfil?.tipo === "alumno"
-      ? perfil?.estatus === "aceptado"
-        ? "Alumno RegularInscrito"
-        : "Aspirante en Proceso"
-      : etiquetaRol(perfil);
-
   return (
     <section className="portal-inicio">
       {/* Barra de resumen escolar sobria */}

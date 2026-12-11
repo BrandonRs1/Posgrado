@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, Suspense, lazy } from "react";
 import { Routes, Route, Navigate, useLocation } from "react-router-dom";
 import Sidebar from "./Sidebar.jsx";
 import BotonTema from "./BotonTema.jsx";
@@ -6,8 +6,9 @@ import { useAuth } from "../context/AuthContext.jsx";
 import { seccionesPermitidas, secciones } from "../config/secciones.js";
 import { etiquetaRol } from "../lib/permisos.js";
 import { GraduationCap, LogOut, Menu, X } from "lucide-react";
-import BuzonPage from "../pages/BuzonPage.jsx";
-import AnunciosPage from "../pages/AnunciosPage.jsx";
+
+const BuzonPage = lazy(() => import("../pages/BuzonPage.jsx"));
+const AnunciosPage = lazy(() => import("../pages/AnunciosPage.jsx"));
 
 export default function Layout() {
   const { perfil, cerrarSesion } = useAuth();
@@ -100,14 +101,22 @@ export default function Layout() {
 
       {/* Contenedor Principal Centrado */}
       <main className="contenedor-principal">
-        <Routes>
-          {seccionesPermitidas(perfil).map(({ ruta, elemento: Pagina }) => (
-            <Route key={ruta} path={ruta} element={<Pagina />} />
-          ))}
-          <Route path="/buzon" element={<BuzonPage />} />
-          <Route path="/anuncios" element={<AnunciosPage />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
+        <Suspense
+          fallback={
+            <div className="modulo-vacio-card">
+              <p className="modulo-vacio-desc">Cargando módulo…</p>
+            </div>
+          }
+        >
+          <Routes>
+            {seccionesPermitidas(perfil).map(({ ruta, elemento: Pagina }) => (
+              <Route key={ruta} path={ruta} element={<Pagina />} />
+            ))}
+            <Route path="/buzon" element={<BuzonPage />} />
+            <Route path="/anuncios" element={<AnunciosPage />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </Suspense>
       </main>
 
       <footer className="inst-footer">
