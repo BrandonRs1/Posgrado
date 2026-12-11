@@ -9,6 +9,7 @@ import {
   IconExpediente,
   IconCursos,
   IconCitas,
+  IconUsuarios,
 } from "../components/Iconos.jsx";
 import {
   esAdministrativo,
@@ -27,6 +28,7 @@ const Criterios = lazy(() => import("../pages/Criterios.jsx"));
 const Reportes = lazy(() => import("../pages/Reportes.jsx"));
 const Configuracion = lazy(() => import("../pages/Configuracion.jsx"));
 const CitasAsesoria = lazy(() => import("../pages/CitasAsesoria.jsx"));
+const Usuarios = lazy(() => import("../pages/Usuarios.jsx"));
 
 // ÚNICO lugar donde se decide quién ve qué sección.
 // Para agregar una página: crea su archivo en /pages, impórtalo aquí y agrega una línea.
@@ -40,6 +42,7 @@ export const secciones = [
   { ruta: "/evaluaciones", nombre: "Evaluaciones", icono: IconEvaluaciones, elemento: Evaluaciones, permiso: (p) => esAdministrativo(p) || esProfesor(p) },
   { ruta: "/criterios", nombre: "Criterios", icono: IconCriterios, elemento: Criterios, permiso: (p) => esAdministrativo(p) || esProfesor(p) },
   { ruta: "/reportes", nombre: "Reportes KPI", icono: IconReportes, elemento: Reportes, permiso: esCoordinador },
+  { ruta: "/usuarios", nombre: "Usuarios", icono: IconUsuarios, elemento: Usuarios, permiso: esCoordinador },
   { ruta: "/configuracion", nombre: "Configuración", icono: IconConfiguracion, elemento: Configuracion, permiso: esCoordinador },
 ];
 

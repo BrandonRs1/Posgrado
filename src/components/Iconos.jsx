@@ -16,6 +16,7 @@ import {
   Check,
   Bell,
   Calendar,
+  Users,
 } from "lucide-react";
 
 // Envoltorio para mantener compatibilidad total con estilos y props existentes
@@ -49,6 +50,7 @@ export const IconAnuncio = createIcon(Megaphone);
 export const IconCheck = createIcon(Check);
 export const IconCampana = createIcon(Bell);
 export const IconCitas = createIcon(Calendar);
+export const IconUsuarios = createIcon(Users);
 
 // Re-exportamos Lucide React para que cualquier componente pueda importar iconos adicionales
 export * from "lucide-react";

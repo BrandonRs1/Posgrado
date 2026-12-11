@@ -9,7 +9,29 @@
 -- 3. Tabla formal citas_asesoria con RLS restringido a los participantes y admin.
 -- =============================================================================
 
--- Función auxiliar para identificar profesores activos
+-- Esquema y funciones auxiliares (idempotentes, por si 02_seguridad.sql aún no se ha ejecutado)
+create schema if not exists private;
+revoke all on schema private from public;
+grant usage on schema private to authenticated;
+
+create or replace function private.usuario_actual() returns uuid
+language sql stable security definer set search_path = public as $$
+  select id from public.usuarios where auth_uid = auth.uid() and activo
+$$;
+
+create or replace function private.es_admin() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.administrativos where usuario_id = private.usuario_actual())
+$$;
+
+create or replace function private.es_coordinador() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (
+    select 1 from public.administrativos
+    where usuario_id = private.usuario_actual() and puesto = 'coordinador'
+  )
+$$;
+
 create or replace function private.es_profesor() returns boolean
 language sql stable security definer set search_path = public as $$
   select exists (
