@@ -37,7 +37,7 @@ export const secciones = [
   { ruta: "/programas", nombre: "Programas", icono: IconProgramas, elemento: Programas, permiso: esAdministrativo },
   { ruta: "/evaluaciones", nombre: "Evaluaciones", icono: IconEvaluaciones, elemento: Evaluaciones, permiso: (p) => esAdministrativo(p) || esProfesor(p) },
   { ruta: "/criterios", nombre: "Criterios", icono: IconCriterios, elemento: Criterios, permiso: (p) => esAdministrativo(p) || esProfesor(p) },
-  { ruta: "/reportes", nombre: "Reportes", icono: IconReportes, elemento: Reportes, permiso: esAdministrativo },
+  { ruta: "/reportes", nombre: "Reportes KPI", icono: IconReportes, elemento: Reportes, permiso: esCoordinador },
   { ruta: "/configuracion", nombre: "Configuración", icono: IconConfiguracion, elemento: Configuracion, permiso: esCoordinador },
 ];
 
